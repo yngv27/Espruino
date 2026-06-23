@@ -24,7 +24,7 @@ else
 	endif
 endif
 
-$(CMAKEFILE):
+$(CMAKEFILE): $(GENDIR)/CURRENT_BOARD.make $(PLATFORM_CONFIG_FILE)
 	@mkdir -p $(BINDIR)/main # create directory if it doesn't exist
 	@echo "MAKE CMAKEFILE"
 	@echo "$(INCLUDE_WITHOUT_GEN)"
@@ -54,7 +54,9 @@ $(PROJ_NAME).bin: $(CMAKEFILE) $(PLATFORM_CONFIG_FILE) $(PININFOFILE).h $(PININF
 	$(Q)cp ${ROOT}/targets/esp32/IDF4/${SDKCONFIG} $(BINDIR)/sdkconfig
 	$(Q)cp ${ROOT}/targets/esp32/IDF4/CMakeLists.txt $(BINDIR)
 	$(Q)cp ${ROOT}/targets/esp32/IDF4/partitions.csv $(BINDIR)
-	cd $(BINDIR) && idf.py build
+	$(Q)rm -f $(BINDIR)/CMakeCache.txt $(BINDIR)/build.ninja
+	$(Q)rm -rf $(BINDIR)/CMakeFiles
+	cd $(BINDIR) && idf.py -DCMAKE_POLICY_VERSION_MINIMUM=3.5 build
 	$(Q)cp $(BINDIR)/build/espruino.bin $(PROJ_NAME).bin
 
 $(ESP_ZIP): $(PROJ_NAME).bin

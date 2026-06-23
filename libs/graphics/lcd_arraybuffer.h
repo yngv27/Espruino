@@ -15,6 +15,8 @@
 
 void lcdInit_ArrayBuffer(JsGraphics *gfx, JsVar *optionalBuffer);
 void lcdSetCallbacks_ArrayBuffer(JsGraphics *gfx);
+/// Use a pre-allocated C buffer (avoids a large ArrayBuffer allocation on the JsVar heap)
+void lcdSetCallbacks_ArrayBuffer_ptr(JsGraphics *gfx, void *bufferData);
 
 // these use gfx->backendData as a pointer to data. They're exported so lcd_st7789_8bit can use them for fast offscreen rendering
 void lcdSetPixel_ArrayBuffer_flat8(JsGraphics *gfx, int x, int y, unsigned int col);

@@ -25,6 +25,9 @@
 #ifdef PUCKJS
 #include "jswrap_puck.h" // jswrap_puck_getTemperature
 #endif
+#if defined(XTEINK)
+#include "jswrap_xteink.h" // jswrap_xteink_getBattery
+#endif
 
 /*JSON{
     "type" : "variable",
@@ -2572,7 +2575,6 @@ of the battery (as well as the load being drawn from it at the time
 */
 JsVarInt jswrap_espruino_getBattery() {
 #if defined(CUSTOM_GETBATTERY)
-  JsVarInt CUSTOM_GETBATTERY();
   return CUSTOM_GETBATTERY();
 #else
   return 0;

@@ -444,64 +444,76 @@ void lcdInit_ArrayBuffer(JsGraphics *gfx, JsVar *optionalBuffer) {
   }
 }
 
+static void lcdSetCallbacks_ArrayBuffer_dataPtr(JsGraphics *gfx, void *dataPtr) {
+  gfx->backendData = dataPtr;
+#ifdef GRAPHICS_FAST_PATHS
+  if (gfx->data.bpp==1 &&
+      (gfx->data.flags & JSGRAPHICSFLAGS_ARRAYBUFFER_MSB) &&
+      !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
+      ) {
+    gfx->setPixel = lcdSetPixel_ArrayBuffer_flat1;
+    gfx->getPixel = lcdGetPixel_ArrayBuffer_flat1;
+    gfx->fillRect = lcdFillRect_ArrayBuffer_flat1;
+  } else if (gfx->data.bpp==2 &&
+      (gfx->data.flags & JSGRAPHICSFLAGS_ARRAYBUFFER_MSB) &&
+      !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
+      ) {
+    gfx->setPixel = lcdSetPixel_ArrayBuffer_flat2;
+    gfx->getPixel = lcdGetPixel_ArrayBuffer_flat2;
+    gfx->fillRect = lcdFillRect_ArrayBuffer_flat2;
+  } else if (gfx->data.bpp==4 &&
+      (gfx->data.flags & JSGRAPHICSFLAGS_ARRAYBUFFER_MSB) &&
+      !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
+      ) {
+    gfx->setPixel = lcdSetPixel_ArrayBuffer_flat4;
+    gfx->getPixel = lcdGetPixel_ArrayBuffer_flat4;
+    gfx->fillRect = lcdFillRect_ArrayBuffer_flat4;
+  } else if (gfx->data.bpp==8 &&
+             !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
+      ) {
+    gfx->setPixel = lcdSetPixel_ArrayBuffer_flat8;
+    gfx->getPixel = lcdGetPixel_ArrayBuffer_flat8;
+    gfx->fillRect = lcdFillRect_ArrayBuffer_flat8;
+    gfx->scroll = lcdScroll_ArrayBuffer_flat8;
+  } else
+#endif
+  {
+    gfx->setPixel = lcdSetPixel_ArrayBuffer_flat;
+    gfx->getPixel = lcdGetPixel_ArrayBuffer_flat;
+    gfx->fillRect = lcdFillRect_ArrayBuffer_flat;
+    gfx->scroll = lcdScroll_ArrayBuffer_flat;
+  }
+}
+
+void lcdSetCallbacks_ArrayBuffer_ptr(JsGraphics *gfx, void *bufferData) {
+  lcdSetCallbacks_ArrayBuffer_dataPtr(gfx, bufferData);
+}
+
 void lcdSetCallbacks_ArrayBuffer(JsGraphics *gfx) {
   JsVar *buf = jsvObjectGetChildIfExists(gfx->graphicsVar, "buffer");
 #ifdef GRAPHICS_ARRAYBUFFER_OPTIMISATIONS
   size_t len = 0;
   char *dataPtr = jsvGetDataPointer(buf, &len);
-#endif
-  jsvUnLock(buf);
-#ifdef GRAPHICS_ARRAYBUFFER_OPTIMISATIONS
   if (dataPtr && len>=graphicsGetMemoryRequired(gfx) && !(gfx->data.flags & JSGRAPHICSFLAGS_ARRAYBUFFER_ZIGZAG)) {
-    gfx->backendData = dataPtr;
-#ifdef GRAPHICS_FAST_PATHS
-    if (gfx->data.bpp==1 &&
-        (gfx->data.flags & JSGRAPHICSFLAGS_ARRAYBUFFER_MSB) &&
-        !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
-        ) { // super fast path for 1 bit
-      gfx->setPixel = lcdSetPixel_ArrayBuffer_flat1;
-      gfx->getPixel = lcdGetPixel_ArrayBuffer_flat1;
-      gfx->fillRect = lcdFillRect_ArrayBuffer_flat1;
-    } else if (gfx->data.bpp==2 &&
-        (gfx->data.flags & JSGRAPHICSFLAGS_ARRAYBUFFER_MSB) &&
-        !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
-        ) { // super fast path for 1 bit
-      gfx->setPixel = lcdSetPixel_ArrayBuffer_flat2;
-      gfx->getPixel = lcdGetPixel_ArrayBuffer_flat2;
-      gfx->fillRect = lcdFillRect_ArrayBuffer_flat2;
-    } else if (gfx->data.bpp==4 &&
-        (gfx->data.flags & JSGRAPHICSFLAGS_ARRAYBUFFER_MSB) &&
-        !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
-        ) { // super fast path for 1 bit
-      gfx->setPixel = lcdSetPixel_ArrayBuffer_flat4;
-      gfx->getPixel = lcdGetPixel_ArrayBuffer_flat4;
-      gfx->fillRect = lcdFillRect_ArrayBuffer_flat4;
-    } else if (gfx->data.bpp==8 &&
-               !(gfx->data.flags & JSGRAPHICSFLAGS_NONLINEAR)
-        ) { // super fast path for 8 bits
-      gfx->setPixel = lcdSetPixel_ArrayBuffer_flat8;
-      gfx->getPixel = lcdGetPixel_ArrayBuffer_flat8;
-      gfx->fillRect = lcdFillRect_ArrayBuffer_flat8;
-      gfx->scroll = lcdScroll_ArrayBuffer_flat8;
-    } else
+    jsvUnLock(buf);
+    lcdSetCallbacks_ArrayBuffer_dataPtr(gfx, dataPtr);
+    return;
+  }
 #endif
-    {
-      // nice fast mode
-      gfx->setPixel = lcdSetPixel_ArrayBuffer_flat;
-      gfx->getPixel = lcdGetPixel_ArrayBuffer_flat;
-      gfx->fillRect = lcdFillRect_ArrayBuffer_flat;
-      gfx->scroll = lcdScroll_ArrayBuffer_flat;
-    }
-#else
-  if (false) {
-#endif
-  } else if (jsvIsArrayBuffer(buf)) {
+  if (jsvIsArrayBuffer(buf)) {
     /* NOTE: This is nasty as 'buf' is not locked. HOWEVER we know that
      gfx->graphicsVar IS locked, so 'buf' isn't going anywhere */
     gfx->backendData = buf;
     gfx->setPixel = lcdSetPixel_ArrayBuffer;
     gfx->getPixel = lcdGetPixel_ArrayBuffer;
     gfx->fillRect = lcdFillRect_ArrayBuffer;
+  } else {
+#ifdef XTEINK
+    /* Xteink g uses a static C framebuffer, not a JS ArrayBuffer */
+    extern uint8_t *epd_get_buffer(void);
+    lcdSetCallbacks_ArrayBuffer_dataPtr(gfx, epd_get_buffer());
+#endif
   }
+  jsvUnLock(buf);
 }
 

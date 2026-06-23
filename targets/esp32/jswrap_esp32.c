@@ -254,8 +254,10 @@ On boards with USB Serial/JTAG console, the USB link drops during sleep;
 reconnect the cable or reopen the serial port. Avoid tools that reset the
 chip on connect (DTR toggle) if you need to verify RAM was preserved.
 
-Stopping WiFi/BLE with `ESP32.enableWifi(false)` and `ESP32.enableBLE(false)`
-before sleeping reduces power draw significantly.
+On Xteink readers, call `Xteink.sleepDisplay()` before sleeping to power down
+the e-ink panel. Stopping WiFi/BLE with `ESP32.enableWifi(false)` and
+`ESP32.enableBLE(false)` also helps — otherwise draw can be milliamps, not
+microamps.
 */
 void jswrap_ESP32_lightSleep(JsVarInt ms) {
   if (ms <= 0) return;
